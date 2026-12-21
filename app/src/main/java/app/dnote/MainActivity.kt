@@ -1,139 +1,208 @@
 package app.dnote
 
-import android.content.Intent
+import android.Manifest
+import android.content.*
+import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
 import android.os.Bundle
-import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
+import android.widget.Toast
+import androidx.activity.*
+import androidx.activity.compose.*
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.Text
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.*
+import java.io.File
+import java.util.concurrent.Executors
 
-class MainActivity : ComponentActivity() {
-    private lateinit var hub: Hub
+private val disk=Executors.newSingleThreadExecutor()
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+class MainActivity:ComponentActivity(){
+    private lateinit var db:Notebook
+    private var notes by mutableStateOf(listOf<Note>())
+    private var archive by mutableStateOf(listOf<OldPage>())
+    private var draft by mutableStateOf<Note?>(null)
+    private var previous by mutableStateOf<OldPage?>(null)
+    private var showArchive by mutableStateOf(false)
+    private var ready by mutableStateOf(false)
+    private var problem by mutableStateOf("")
+    private var session by mutableStateOf<Dictation?>(null)
+    private var status by mutableStateOf("")
+    private var level by mutableFloatStateOf(0f)
+    private var pending:Job?=null
+    private var leaving=false
+    private var micDenied=false
+    private var returnToEditor:String?=null
+    private val requestMic=registerForActivityResult(ActivityResultContracts.RequestPermission()){ granted ->
+        micDenied=!granted
+        if(granted && draft?.ink==false)listen()
+        else if(!granted)status="Consenti il microfono per dettare. Puoi anche correggere il testo a mano."
+    }
+
+    override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
-        hub = Hub(applicationContext, lifecycleScope)
-        hub.store.load()
-        hub.checkUpdate(silent = true)
-        if (savedInstanceState == null) hub.receive(intent)
-        setContent { Root(hub) }
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        hub.receive(intent)
-    }
-
-    override fun onStop() {
-        hub.store.saveNow()
-        super.onStop()
-    }
-}
-
-@Composable
-private fun Root(hub: Hub) {
-    var intro by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) { delay(1400); intro = false }
-    LaunchedEffect(hub.toast) {
-        if (hub.toast != null) { delay(2200); hub.toast = null }
-    }
-    BackHandler(hub.viewer != null || hub.pageMenu != null || hub.infoOpen || hub.searchOpen || hub.trashOpen || hub.stack.isNotEmpty()) { hub.back() }
-
-    BoxWithConstraints(Modifier.fillMaxSize().background(Palette.ink)) {
-        val wide = maxWidth >= 720.dp
-        val sideWidth = if (maxWidth >= 1000.dp) 320.dp else 280.dp
-        Aurora()
-        if (wide) Row(Modifier.fillMaxSize()) {
-            Sidebar(hub, Modifier.width(sideWidth))
-            Box(Modifier.weight(1f).fillMaxHeight()) { Main(hub, wide = true) }
-        } else Main(hub, wide = false)
-
-        AnimatedVisibility(hub.searchOpen, enter = fadeIn() + slideInVertically { -it / 6 }, exit = fadeOut() + slideOutVertically { -it / 6 }) { SearchScreen(hub) }
-        AnimatedVisibility(hub.trashOpen, enter = fadeIn() + slideInHorizontally { it / 4 }, exit = fadeOut() + slideOutHorizontally { it / 4 }) { TrashScreen(hub) }
-        AnimatedVisibility(hub.pageMenu != null, enter = fadeIn(tween(1)), exit = fadeOut(tween(200))) {
-            var last by remember { mutableStateOf("") }
-            hub.pageMenu?.let { last = it }
-            PageMenu(hub, last)
+        enableEdgeToEdge(SystemBarStyle.light(Paper.toArgb(),Paper.toArgb()),
+            SystemBarStyle.light(Paper.toArgb(),Paper.toArgb()))
+        db=Notebook(applicationContext)
+        returnToEditor=savedInstanceState?.getString("open")
+        disk.execute {
+            runCatching { db.load() }.onSuccess { saved ->
+                val old=runCatching { oldPages(applicationContext) }
+                runOnUiThread {
+                    notes=saved
+                    archive=old.getOrDefault(emptyList())
+                    if(old.isFailure)problem="Impossibile leggere l’archivio precedente. I file sono ancora sul dispositivo."
+                    ready=true
+                    saved.find { it.id==returnToEditor }?.let { edit(it) }
+                }
+            }.onFailure { runOnUiThread { problem="Impossibile aprire il quaderno. Verifica lo spazio libero e riapri D Note." } }
         }
-        AnimatedVisibility(hub.infoOpen, enter = fadeIn(tween(1)), exit = fadeOut(tween(200))) { InfoSheet(hub) }
-        AnimatedVisibility(hub.viewer != null, enter = fadeIn() + scaleIn(initialScale = 0.9f), exit = fadeOut() + scaleOut(targetScale = 0.9f)) {
-            var last by remember { mutableStateOf<java.io.File?>(null) }
-            hub.viewer?.let { last = it }
-            last?.let { ImageViewer(hub, it) }
+        // Prepare the model without opening the microphone.
+        val app=applicationContext
+        Italian.worker.execute { runCatching { Italian.model(app) } }
+        setContent {
+            MaterialTheme(colorScheme=lightColorScheme(primary=Ink,onPrimary=Paper,background=Paper,
+                surface=Paper,onSurface=Ink,surfaceContainerHigh=CardPaper)){
+                Surface(color=Paper, modifier=Modifier.fillMaxSize()){
+                    Box(Modifier.safeDrawingPadding().imePadding()){
+                        val note=draft
+                        BackHandler(note!=null || previous!=null || showArchive){ back() }
+                        when{
+                            note!=null -> key(note.id){
+                                Editor(note,session!=null,status,level,::change,::back,::speak,::share,::delete)
+                            }
+                            previous!=null -> LegacyPage(previous!!,::back,::openFile)
+                            showArchive -> Archive(archive,::back){ previous=it }
+                            !ready -> Box(Modifier.fillMaxSize(),contentAlignment=androidx.compose.ui.Alignment.Center){
+                                if(problem.isBlank()) CircularProgressIndicator() else Text(problem,Modifier.padding(24.dp))
+                            }
+                            else -> Home(notes,archive.size,problem,open={edit(it)},
+                                dictate={edit(Note());speak()}, draw={edit(Note(sheets=listOf(emptyList())))},
+                                old={showArchive=true})
+                        }
+                    }
+                }
+            }
         }
-        Toast(hub.toast, Modifier.align(Alignment.TopCenter))
-        AnimatedVisibility(intro, enter = fadeIn(), exit = fadeOut(tween(500)) + scaleOut(targetScale = 1.15f)) { Intro() }
     }
-}
 
-/** Home o pagina aperta, con scorrimento laterale tra una e l'altra. */
-@Composable
-private fun Main(hub: Hub, wide: Boolean) {
-    var depth by remember { mutableIntStateOf(0) }
-    val target = hub.current
-    val forward = hub.stack.size >= depth
-    SideEffect { depth = hub.stack.size }
-    AnimatedContent(
-        target,
-        transitionSpec = {
-            val dir = if (forward) 1 else -1
-            (slideInHorizontally(spring(0.86f, Spring.StiffnessLow)) { it * dir / 3 } + fadeIn(tween(300))) togetherWith
-                (slideOutHorizontally(tween(280)) { -it * dir / 5 } + fadeOut(tween(200)) + scaleOut(targetScale = 0.96f))
-        },
-        label = "page",
-    ) { id ->
-        if (id == null) HomeScreen(hub, wide)
-        else Editor(hub, id, wide, onBack = if (wide && hub.stack.size <= 1) null else ({ hub.back() }))
+    private fun edit(note:Note){
+        leaving=false; status=""; level=0f
+        draft=note
+        if(note.ink) requestedOrientation=ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
     }
-}
 
-/** Apertura: la D-foglio si disegna, poi arriva il nome. */
-@Composable
-private fun Intro() {
-    val draw = remember { Animatable(0f) }
-    val word = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        draw.animateTo(1f, tween(900))
-        word.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow))
+    private fun change(note:Note){
+        draft=note.copy(modified=System.currentTimeMillis())
+        pending?.cancel()
+        if(note.ink)flush() else pending=lifecycleScope.launch { delay(300); flush() }
     }
-    Box(Modifier.fillMaxSize().background(Palette.ink), contentAlignment = Alignment.Center) {
-        Aurora()
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Logo(draw.value, Modifier.size(120.dp))
-            Gap(h = 18.dp)
-            Text(
-                "D Note",
-                style = Type.hero.copy(fontSize = 40.sp),
-                modifier = Modifier.graphicsLayer { alpha = word.value.coerceIn(0f, 1f); translationY = (1 - word.value) * 40f },
-            )
+
+    private fun flush(){
+        val item=draft ?: return
+        disk.execute {
+            try { db.save(item) }
+            catch(_:Exception){runOnUiThread {
+                problem="Salvataggio non riuscito. Controlla lo spazio libero."
+                toast(problem)
+            }}
         }
+    }
+
+    private fun back(){
+        if(previous!=null){previous=null;return}
+        if(showArchive){showArchive=false;return}
+        if(session!=null){ leaving=true; finishSpeech(); return }
+        val item=draft ?: return
+        pending?.cancel()
+        flush()
+        notes=(notes.filterNot { it.id==item.id }+listOfNotNull(item.takeUnless { it.blank })).sortedByDescending { it.modified }
+        draft=null
+        if(item.ink)requestedOrientation=ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    }
+
+    private fun delete(){
+        draft=draft?.copy(text="",sheets=if(draft?.ink==true)listOf(emptyList()) else emptyList())
+        back()
+    }
+
+    private fun speak(){
+        if(session!=null){ finishSpeech();return }
+        if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)listen()
+        else if(micDenied && !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)){
+            startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                android.net.Uri.parse("package:$packageName")))
+        }else requestMic.launch(Manifest.permission.RECORD_AUDIO)
+    }
+
+    private fun finishSpeech(){
+        status="Completo la nota…"
+        session?.stop()
+    }
+
+    private fun listen(){
+        val start=draft ?: return
+        if(session!=null || start.ink)return
+        val before=start.text.trimEnd()
+        val recording=Dictation(this)
+        session=recording; status="Preparo la dettatura…"
+        fun append(words:String){
+            if(words.isNotBlank()){
+                val joined=if(before.isBlank())words else before+"\n"+words
+                if(joined!=draft?.text)change(start.copy(text=joined))
+            }
+        }
+        recording.start({ words, amplitude ->
+            if(!isDestroyed && session===recording){
+                level=amplitude
+                if(!leaving)status="In ascolto"
+                append(words)
+            }
+        },{ words,error ->
+            if(!isDestroyed && session===recording){
+                session=null; level=0f
+                append(words)
+                status=error ?: if(words.isBlank())"Non ho sentito parole. Tocca il microfono per riprovare." else ""
+                flush()
+                if(leaving)back()
+            }
+        })
+    }
+
+    private fun share(){
+        val item=draft ?: return
+        if(item.blank)return
+        if(item.ink)shareDrawing(this,item)
+        else startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
+            .putExtra(Intent.EXTRA_TEXT,item.text),"Condividi nota"))
+    }
+
+    private fun openFile(file:File){
+        val uri=FileProvider.getUriForFile(this,"$packageName.files",file)
+        try {startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri,contentResolver.getType(uri)?:"*/*")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))}
+        catch(_:ActivityNotFoundException){toast("Nessuna app per questo allegato")}
+    }
+
+    private fun toast(message:String)=Toast.makeText(this,message,Toast.LENGTH_LONG).show()
+    override fun onSaveInstanceState(outState:Bundle){
+        outState.putString("open",draft?.id); super.onSaveInstanceState(outState)
+    }
+    override fun onPause(){
+        session?.let { finishSpeech() }
+        flush()
+        super.onPause()
+    }
+    override fun onDestroy(){
+        session?.stop()
+        disk.execute { db.close() }
+        super.onDestroy()
     }
 }
