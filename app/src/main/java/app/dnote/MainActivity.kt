@@ -67,7 +67,11 @@ class MainActivity:ComponentActivity(){
         // Prepare the model without opening the microphone.
         val app=applicationContext
         Italian.worker.execute { runCatching { Italian.model(app) } }
+        val prefs=getSharedPreferences("introduction",MODE_PRIVATE)
         setContent {
+            var guide by androidx.compose.runtime.saveable.rememberSaveable {
+                mutableStateOf(!prefs.getBoolean("seen",false))
+            }
             MaterialTheme(colorScheme=lightColorScheme(primary=Ink,onPrimary=Paper,background=Paper,
                 surface=Paper,onSurface=Ink,surfaceContainerHigh=CardPaper)){
                 Surface(color=Paper, modifier=Modifier.fillMaxSize()){
@@ -83,9 +87,13 @@ class MainActivity:ComponentActivity(){
                             !ready -> Box(Modifier.fillMaxSize(),contentAlignment=androidx.compose.ui.Alignment.Center){
                                 if(problem.isBlank()) CircularProgressIndicator() else Text(problem,Modifier.padding(24.dp))
                             }
+                            guide -> Introduction {
+                                prefs.edit().putBoolean("seen",true).apply()
+                                guide=false
+                            }
                             else -> Home(notes,archive.size,problem,open={edit(it)},
                                 dictate={edit(Note());speak()}, draw={edit(Note(sheets=listOf(emptyList())))},
-                                old={showArchive=true})
+                                old={showArchive=true},guide={guide=true})
                         }
                     }
                 }

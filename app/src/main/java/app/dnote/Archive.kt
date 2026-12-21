@@ -48,7 +48,7 @@ import java.io.File
     }
 }
 
-@Composable fun Preferences(oldCount:Int,old:()->Unit,close:()->Unit){
+@Composable fun Preferences(oldCount:Int,old:()->Unit,guide:()->Unit,close:()->Unit){
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
     var update by remember { mutableStateOf<UpdateState>(UpdateState.Idle) }
@@ -58,6 +58,7 @@ import java.io.File
             Text("La dettatura in italiano funziona senza rete. L’audio resta in memoria durante l’ascolto e non viene salvato.")
             Text("Gli appunti si salvano automaticamente sul dispositivo. Condividili prima di disinstallare l’app.")
             Text("Modello italiano Vosk · Alpha Cephei\nCarattere Caveat · SIL Open Font License",color=Muted,fontSize=13.sp)
+            TextButton(onClick={close();guide()}){Text("Rivedi la guida")}
             if(oldCount>0)TextButton(onClick={close();old()}){Text("Pagine precedenti ($oldCount)")}
             if(error.isNotBlank())Text(error,color=Brick)
             val state=update

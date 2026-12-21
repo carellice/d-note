@@ -8,6 +8,12 @@ Un quaderno Android per prendere un appunto al volo. Scegli **Detta** per parlar
 
 <img src="docs/screenshots/home.png" width="245" alt="Le due modalità di D Note"> <img src="docs/screenshots/voce.png" width="245" alt="Una nota modificabile in grafia Caveat">
 
+## Guida al primo avvio
+
+Tre esempi animati mostrano come dettare, scrivere con il dito e ritrovare gli appunti. Scorri le pagine oppure usa **Avanti** e **Indietro**. Con **Salta** o **Inizia** apri il quaderno. La guida compare una volta anche dopo l’aggiornamento alla 2.1 e puoi riaprirla da **Impostazioni → Rivedi la guida**. Le animazioni usano esempi fittizi e non attivano il microfono.
+
+<img src="docs/screenshots/guida.png" width="245" alt="Guida alla dettatura"> <img src="docs/screenshots/guida-dito.png" width="245" alt="Guida al disegno">
+
 ## Detta
 
 Al primo utilizzo consenti l’accesso al microfono e attendi «In ascolto». Parla in italiano e tocca il quadrato rosso per fermarti. La trascrizione appare sul foglio a righe con il carattere Caveat. Tocca una parola per correggerla o il microfono per continuare.

@@ -40,7 +40,7 @@ fun date(ms:Long)=Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).format
 }
 
 @Composable fun Home(notes:List<Note>,oldCount:Int,warning:String,open:(Note)->Unit,
-                     dictate:()->Unit,draw:()->Unit,old:()->Unit){
+                     dictate:()->Unit,draw:()->Unit,old:()->Unit,guide:()->Unit){
     var settings by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var search by remember { mutableStateOf(false) }
@@ -104,7 +104,7 @@ fun date(ms:Long)=Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).format
             }
         }
     }
-    if(settings)Preferences(oldCount,old){settings=false}
+    if(settings)Preferences(oldCount,old,guide){settings=false}
 }
 
 @Composable private fun RowScope.Capture(voice:Boolean,compact:Boolean,action:()->Unit){
