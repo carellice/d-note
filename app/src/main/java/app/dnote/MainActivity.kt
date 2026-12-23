@@ -5,16 +5,19 @@ import android.content.*
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.*
 import androidx.activity.compose.*
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
@@ -24,6 +27,44 @@ import java.util.concurrent.Executors
 
 private val disk=Executors.newSingleThreadExecutor()
 
+private sealed interface Screen {
+    /** Resta uguale mentre si scrive: la nota cambia a ogni lettera ma la pagina è la stessa. */
+    val key:Any get()=this
+    data class Edit(val note:Note):Screen { override val key get()=note.id }
+    data class Legacy(val page:OldPage):Screen
+    data object Archive:Screen
+    data object Settings:Screen
+    data object Loading:Screen
+    data object Guide:Screen
+    data object Home:Screen
+}
+
+/** Il dettaglio sale dal basso, le altre pagine scorrono di lato. */
+private fun turn(from:Screen,to:Screen):ContentTransform {
+    fun depth(s:Screen)=when(s){
+        is Screen.Edit,is Screen.Legacy -> 3
+        Screen.Archive -> 2
+        Screen.Settings -> 1
+        else -> 0
+    }
+    val forward=depth(to)>=depth(from)
+    val enter=if(maxOf(depth(from),depth(to))==3)slideInVertically(tween(520,easing=Motion.Reveal)){if(forward)it*7/100 else -it*3/100}
+        else slideInHorizontally(tween(460,easing=Motion.Reveal)){(if(forward)it else -it)*8/100}
+    return ContentTransform(enter+fadeIn(tween(300)),fadeOut(tween(140)),sizeTransform=null)
+}
+
+/** Avviso breve in basso, al posto del Toast di sistema. */
+@Composable private fun Message(text:String?,modifier:Modifier,done:()->Unit){
+    var last by remember { mutableStateOf("") }
+    LaunchedEffect(text){ if(text!=null){last=text;delay(3500);done()} }
+    AnimatedVisibility(text!=null,modifier,enter=slideInVertically(spring(.6f,380f)){it}+fadeIn(),exit=fadeOut()+slideOutVertically{it}){
+        val shape=RoundedCornerShape(18.dp)
+        Text(text ?: last,Modifier.padding(20.dp).clip(shape).background(DF.SurfaceHigher).border(1.dp,DF.LineStrong,shape)
+            .semantics { liveRegion=LiveRegionMode.Polite }.padding(horizontal=18.dp,vertical=14.dp),
+            style=MaterialTheme.typography.bodyMedium,color=DF.Text)
+    }
+}
+
 class MainActivity:ComponentActivity(){
     private lateinit var db:Notebook
     private var notes by mutableStateOf(listOf<Note>())
@@ -31,6 +72,8 @@ class MainActivity:ComponentActivity(){
     private var draft by mutableStateOf<Note?>(null)
     private var previous by mutableStateOf<OldPage?>(null)
     private var showArchive by mutableStateOf(false)
+    private var showSettings by mutableStateOf(false)
+    private var message by mutableStateOf<String?>(null)
     private var ready by mutableStateOf(false)
     private var problem by mutableStateOf("")
     private var session by mutableStateOf<Dictation?>(null)
@@ -48,8 +91,7 @@ class MainActivity:ComponentActivity(){
 
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(SystemBarStyle.light(Paper.toArgb(),Paper.toArgb()),
-            SystemBarStyle.light(Paper.toArgb(),Paper.toArgb()))
+        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT).let { enableEdgeToEdge(it,it) }
         db=Notebook(applicationContext)
         returnToEditor=savedInstanceState?.getString("open")
         disk.execute {
@@ -72,29 +114,43 @@ class MainActivity:ComponentActivity(){
             var guide by androidx.compose.runtime.saveable.rememberSaveable {
                 mutableStateOf(!prefs.getBoolean("seen",false))
             }
-            MaterialTheme(colorScheme=lightColorScheme(primary=Ink,onPrimary=Paper,background=Paper,
-                surface=Paper,onSurface=Ink,surfaceContainerHigh=CardPaper)){
-                Surface(color=Paper, modifier=Modifier.fillMaxSize()){
+            val note=draft; val page=previous
+            val screen=when{
+                note!=null -> Screen.Edit(note)
+                page!=null -> Screen.Legacy(page)
+                showArchive -> Screen.Archive
+                showSettings -> Screen.Settings
+                !ready -> Screen.Loading
+                guide -> Screen.Guide
+                else -> Screen.Home
+            }
+            DNoteTheme {
+                Surface(color=DF.Bg, modifier=Modifier.fillMaxSize()){
+                    // Durante il disegno il fondo resta fermo: niente fotogrammi in più sotto il dito.
+                    if(note?.ink!=true)Aurora()
                     Box(Modifier.safeDrawingPadding().imePadding()){
-                        val note=draft
-                        BackHandler(note!=null || previous!=null || showArchive){ back() }
-                        when{
-                            note!=null -> key(note.id){
-                                Editor(note,session!=null,status,level,::change,::back,::speak,::share,::delete)
+                        BackHandler(note!=null || page!=null || showArchive || showSettings){ back() }
+                        AnimatedContent(screen,transitionSpec={turn(initialState,targetState)},
+                            contentKey={it.key},label="Pagina"){ shown ->
+                            when(shown){
+                                is Screen.Edit -> Editor(shown.note,session!=null,status,level,::change,::back,::speak,::share,::delete)
+                                is Screen.Legacy -> LegacyPage(shown.page,::back,::openFile)
+                                Screen.Archive -> Archive(archive,::back){ previous=it }
+                                Screen.Settings -> Preferences(archive.size,{showArchive=true},{showSettings=false;guide=true},::back)
+                                Screen.Loading -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){
+                                    if(problem.isBlank()) CircularProgressIndicator()
+                                    else Text(problem,Modifier.padding(24.dp),color=DF.Text,style=MaterialTheme.typography.bodyLarge)
+                                }
+                                Screen.Guide -> Introduction {
+                                    prefs.edit().putBoolean("seen",true).apply()
+                                    guide=false
+                                }
+                                Screen.Home -> Home(notes,archive.size,problem,open={edit(it)},
+                                    dictate={edit(Note());speak()}, draw={edit(Note(sheets=listOf(emptyList())))},
+                                    old={showArchive=true},settings={showSettings=true})
                             }
-                            previous!=null -> LegacyPage(previous!!,::back,::openFile)
-                            showArchive -> Archive(archive,::back){ previous=it }
-                            !ready -> Box(Modifier.fillMaxSize(),contentAlignment=androidx.compose.ui.Alignment.Center){
-                                if(problem.isBlank()) CircularProgressIndicator() else Text(problem,Modifier.padding(24.dp))
-                            }
-                            guide -> Introduction {
-                                prefs.edit().putBoolean("seen",true).apply()
-                                guide=false
-                            }
-                            else -> Home(notes,archive.size,problem,open={edit(it)},
-                                dictate={edit(Note());speak()}, draw={edit(Note(sheets=listOf(emptyList())))},
-                                old={showArchive=true},guide={guide=true})
                         }
+                        Message(message,Modifier.align(Alignment.BottomCenter)){message=null}
                     }
                 }
             }
@@ -108,6 +164,8 @@ class MainActivity:ComponentActivity(){
     }
 
     private fun change(note:Note){
+        // La pagina che sta uscendo riceve ancora tocchi: non deve riaprire la nota appena chiusa.
+        if(draft?.id!=note.id)return
         draft=note.copy(modified=System.currentTimeMillis())
         pending?.cancel()
         if(note.ink)flush() else pending=lifecycleScope.launch { delay(300); flush() }
@@ -127,6 +185,7 @@ class MainActivity:ComponentActivity(){
     private fun back(){
         if(previous!=null){previous=null;return}
         if(showArchive){showArchive=false;return}
+        if(showSettings){showSettings=false;return}
         if(session!=null){ leaving=true; finishSpeech(); return }
         val item=draft ?: return
         pending?.cancel()
@@ -199,7 +258,7 @@ class MainActivity:ComponentActivity(){
         catch(_:ActivityNotFoundException){toast("Nessuna app per questo allegato")}
     }
 
-    private fun toast(message:String)=Toast.makeText(this,message,Toast.LENGTH_LONG).show()
+    fun toast(text:String){message=text}
     override fun onSaveInstanceState(outState:Bundle){
         outState.putString("open",draft?.id); super.onSaveInstanceState(outState)
     }

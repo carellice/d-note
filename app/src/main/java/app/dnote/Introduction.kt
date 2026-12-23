@@ -17,7 +17,6 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.launch
@@ -47,9 +46,8 @@ fun Introduction(finish:()->Unit){
         Column(Modifier.widthIn(max=930.dp).fillMaxSize().padding(horizontal=20.dp)){
             Row(Modifier.fillMaxWidth().height(if(wide)50.dp else 66.dp),
                 verticalAlignment=Alignment.CenterVertically){
-                Text("D Note",fontFamily=Hand,fontWeight=FontWeight.Bold,fontSize=36.sp,
-                    modifier=Modifier.weight(1f))
-                if(pager.currentPage<lessons.lastIndex)TextButton(onClick=finish){Text("Salta")}
+                Text("D Note",Modifier.weight(1f),style=MaterialTheme.typography.headlineMedium,color=DF.Text)
+                if(pager.currentPage<lessons.lastIndex)GoldButton("Salta",filled=false,dense=true,action=finish)
             }
             HorizontalPager(pager,Modifier.weight(1f),pageSpacing=20.dp){ i ->
                 val lesson=lessons[i]
@@ -61,15 +59,13 @@ fun Introduction(finish:()->Unit){
                 }
                 val copy=@Composable {
                     Column(horizontalAlignment=Alignment.CenterHorizontally){
-                        Text(lesson.label,Modifier.clip(CircleShape).background(Honey)
-                            .padding(horizontal=16.dp,vertical=5.dp),color=Ink,fontSize=14.sp,fontWeight=FontWeight.Bold)
-                        Spacer(Modifier.height(8.dp))
-                        Text(lesson.title,fontSize=35.sp,lineHeight=38.sp,fontFamily=Hand,
-                            fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
+                        Pill(lesson.label)
+                        Spacer(Modifier.height(12.dp))
+                        Text(lesson.title,style=MaterialTheme.typography.displaySmall,color=DF.Text,textAlign=TextAlign.Center)
                         Spacer(Modifier.height(10.dp))
-                        Text(lesson.body,fontSize=16.sp,lineHeight=23.sp,color=Ink,textAlign=TextAlign.Center)
-                        if(i==0)Text("Funziona offline. L’audio non viene salvato.",
-                            Modifier.padding(top=10.dp),fontSize=14.sp,color=Blue,textAlign=TextAlign.Center)
+                        Text(lesson.body,style=MaterialTheme.typography.bodyLarge,color=DF.Muted,textAlign=TextAlign.Center)
+                        if(i==0)Text("Funziona offline. L’audio non viene salvato.",Modifier.padding(top=12.dp),
+                            style=MaterialTheme.typography.titleSmall,color=DF.Primary,textAlign=TextAlign.Center)
                     }
                 }
                 if(wide){
@@ -89,19 +85,17 @@ fun Introduction(finish:()->Unit){
             Row(Modifier.fillMaxWidth().padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically,
                 horizontalArrangement=Arrangement.SpaceBetween){
                 if(pager.currentPage>0){
-                    TextButton(onClick={go(pager.currentPage-1)}){ Text("Indietro") }
-                }else Spacer(Modifier.width(84.dp))
+                    GoldButton("Indietro",Modifier.width(116.dp),filled=false){go(pager.currentPage-1)}
+                }else Spacer(Modifier.width(116.dp))
                 Row(Modifier.semantics { contentDescription="Passaggio ${pager.currentPage+1} di ${lessons.size}" },horizontalArrangement=Arrangement.spacedBy(5.dp)){
                     lessons.indices.forEach { index ->
                         val active=pager.currentPage==index
                         val length by animateDpAsState(if(active)22.dp else 7.dp,label="Posizione")
-                        Box(Modifier.size(length,7.dp).background(if(active)Blue else Muted.copy(.3f),CircleShape))
+                        Box(Modifier.size(length,7.dp).background(if(active)DF.Primary else DF.SurfaceHigher,CircleShape))
                     }
                 }
-                Button(onClick={
+                GoldButton(if(pager.currentPage==lessons.lastIndex)"Inizia" else "Avanti",Modifier.width(116.dp)){
                     if(pager.currentPage==lessons.lastIndex)finish() else go(pager.currentPage+1)
-                },modifier=Modifier.heightIn(min=50.dp)){
-                    Text(if(pager.currentPage==lessons.lastIndex)"Inizia" else "Avanti")
                 }
             }
         }
@@ -117,7 +111,8 @@ private fun Example(page:Int,time:Animatable<Float,AnimationVector1D>){
                 Box(Modifier.fillMaxSize(.75f).graphicsLayer {
                     rotationZ=(if(i==2)-10f else 10f)*min(1f,time.value*2)
                     translationY=-i*5.dp.toPx()
-                }.background(if(i==2)Honey else Blue, RoundedCornerShape(14.dp)))
+                }.then(if(i==2)Modifier.background(Gold,RoundedCornerShape(20.dp))
+                    else Modifier.background(DF.SurfaceHigher,RoundedCornerShape(20.dp)).border(1.dp,DF.LineStrong,RoundedCornerShape(20.dp))))
             }
         }
         Box(Modifier.fillMaxWidth(.83f).fillMaxHeight(.73f)
@@ -127,13 +122,13 @@ private fun Example(page:Int,time:Animatable<Float,AnimationVector1D>){
                 translationY=(1-enter)*18.dp.toPx()
                 scaleX=.94f+.06f*enter;scaleY=scaleX
             }
-            .shadow(6.dp,RoundedCornerShape(14.dp)).background(CardPaper)
+            .card(20.dp)
             .drawBehind {
                 for(i in 1..6){
                     val y=size.height*i/7
-                    drawLine(Blue.copy(.12f),Offset(0f,y),Offset(size.width,y),1.dp.toPx())
+                    drawLine(DF.Primary.copy(.12f),Offset(0f,y),Offset(size.width,y),1.dp.toPx())
                 }
-                drawLine(Brick.copy(.28f),Offset(size.width*.1f,0f),Offset(size.width*.1f,size.height),1.dp.toPx())
+                drawLine(DF.Error.copy(.28f),Offset(size.width*.1f,0f),Offset(size.width*.1f,size.height),1.dp.toPx())
             },contentAlignment=Alignment.Center){
             when(page){
                 0 -> {
@@ -144,10 +139,10 @@ private fun Example(page:Int,time:Animatable<Float,AnimationVector1D>){
                                 val x=size.width*i/22
                                 val pulse=abs(sin(min(t,.85f)*22+i*1.6f))
                                 val h=size.height*(.08f+.39f*pulse*sin(i*PI.toFloat()/22))
-                                drawLine(Brick,Offset(x,center.y-h),Offset(x,center.y+h),3.dp.toPx(),StrokeCap.Round)
+                                drawLine(DF.Primary,Offset(x,center.y-h),Offset(x,center.y+h),3.dp.toPx(),StrokeCap.Round)
                             }
                         }
-                        Text("Pane e latte",fontFamily=Hand,fontSize=32.sp,color=Blue,
+                        Text("Pane e latte",fontFamily=Hand,fontSize=32.sp,color=DF.Text,
                             modifier=Modifier.drawWithContent {
                                 clipRect(right=size.width*min(1f,time.value*1.3f)){this@drawWithContent.drawContent()}
                             })
@@ -155,23 +150,24 @@ private fun Example(page:Int,time:Animatable<Float,AnimationVector1D>){
                 }
                 1 -> Sketch(time)
                 else -> Column(horizontalAlignment=Alignment.CenterHorizontally){
-                    Text("La spesa",fontFamily=Hand,fontSize=26.sp)
-                    Text("Pane e latte",fontFamily=Hand,fontSize=30.sp,color=Blue,
+                    Text("La spesa",fontFamily=Hand,fontSize=26.sp,color=DF.Muted)
+                    Text("Pane e latte",fontFamily=Hand,fontSize=30.sp,color=DF.Text,
                         modifier=Modifier.drawBehind {
                             val f=((time.value-.3f)*2).coerceIn(0f,1f)
-                            drawRect(Honey.copy(.6f),Offset(0f,size.height*.52f),Size(size.width*f,size.height*.32f))
+                            drawRect(DF.PrimaryStrong.copy(.4f),Offset(0f,size.height*.52f),Size(size.width*f,size.height*.32f))
                         })
                 }
             }
         }
-        Box(Modifier.align(Alignment.BottomCenter).size(56.dp).background(if(page==0)Brick else Ink,CircleShape),
+        Box(Modifier.align(Alignment.BottomCenter).size(56.dp)
+            .then(if(page==0)Modifier.background(DF.Error,CircleShape) else Modifier.background(Gold,CircleShape)),
             contentAlignment=Alignment.Center){
             val symbol=when(page){
                 0 -> if(time.value<.85f)Icons.Rounded.Mic else Icons.Rounded.Stop
                 1 -> Icons.Rounded.Edit
                 else -> Icons.Rounded.Search
             }
-            Icon(symbol,null,tint=CardPaper,modifier=Modifier.size(28.dp))
+            Icon(symbol,null,tint=DF.OnPrimary,modifier=Modifier.size(28.dp))
         }
     }
 }
@@ -193,8 +189,8 @@ private fun Sketch(time:Animatable<Float,AnimationVector1D>){
         val distance=measure.length*min(1f,time.value*1.25f)
         val ink=Path()
         measure.getSegment(0f,distance,ink)
-        drawPath(ink,Blue,style=Stroke(3.dp.toPx(),cap=StrokeCap.Round,join=StrokeJoin.Round))
-        if(time.value<.8f)drawCircle(Ink,5.dp.toPx(),measure.getPosition(distance))
-        drawCircle(Honey,h*.125f*((time.value-.78f)*5).coerceIn(0f,1f),Offset(.66f*w,.21f*h))
+        drawPath(ink,DF.Primary,style=Stroke(3.dp.toPx(),cap=StrokeCap.Round,join=StrokeJoin.Round))
+        if(time.value<.8f)drawCircle(DF.Text,5.dp.toPx(),measure.getPosition(distance))
+        drawCircle(DF.PrimaryStrong,h*.125f*((time.value-.78f)*5).coerceIn(0f,1f),Offset(.66f*w,.21f*h))
     }
 }

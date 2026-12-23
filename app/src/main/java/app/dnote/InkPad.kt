@@ -6,6 +6,19 @@ import android.view.MotionEvent
 import android.view.View
 import kotlin.math.*
 
+/** I tre inchiostri come sono scritti nel database: non cambiarli, le note salvate li usano. */
+internal const val BLUE=0xFF244592.toInt()
+internal const val BLACK=0xFF202F38.toInt()
+internal const val RED=0xFFAA4234.toInt()
+
+/** Colore a schermo sul foglio scuro: gli inchiostri salvati sono scuri e non si leggerebbero. */
+internal fun shown(color:Int)=when(color){
+    BLUE -> 0xFFFFD84D.toInt()
+    BLACK -> 0xFFFFFAF0.toInt()
+    RED -> 0xFFFF9B85.toInt()
+    else -> color
+}
+
 private fun trace(path: Path, points: FloatArray, w:Float, h:Float) {
     path.moveTo(points[0]*w,points[1]*h)
     var x=points[0]*w
@@ -30,7 +43,7 @@ internal fun drawInk(canvas:Canvas, sheet:Sheet, width:Float, height:Float, thic
     for(stroke in sheet){
         path.rewind()
         trace(path,stroke.points,width,height)
-        pen.color=stroke.color
+        pen.color=shown(stroke.color)
         canvas.drawPath(path,pen)
     }
 }
@@ -70,11 +83,11 @@ class InkPad(context:Context):View(context){
             val cached=paths.getOrPut(stroke){
                 Path().also { trace(it,stroke.points,width.toFloat(),height.toFloat()) }
             }
-            pen.color=stroke.color
+            pen.color=shown(stroke.color)
             canvas.drawPath(cached,pen)
         }
         if(active!=-1 && !erase){
-            pen.color=color
+            pen.color=shown(color)
             canvas.drawPath(path,pen)
         }
     }

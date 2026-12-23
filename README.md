@@ -22,7 +22,7 @@ Il modello italiano è incluso nell’APK e viene preparato al primo avvio. Il r
 
 ## Scrivi
 
-Il foglio si apre in orizzontale. Scrivi con un dito, scegli fra tre inchiostri e usa la gomma o annulla l’ultimo tratto. Con **+** aggiungi un foglio allo stesso appunto.
+Il foglio si apre in orizzontale. Scrivi con un dito, scegli fra tre inchiostri (oro, avorio e corallo) e usa la gomma o annulla l’ultimo tratto. Con **+** aggiungi un foglio allo stesso appunto.
 
 <img src="docs/screenshots/scrivi.png" width="500" alt="Foglio orizzontale e strumenti di scrittura">
 
@@ -40,4 +40,5 @@ Servono JDK 17 e Android SDK 36. Esegui `./gradlew :app:assembleDebug :app:testD
 
 - [Vosk e modello italiano small 0.22](https://alphacephei.com/vosk/models) di Alpha Cephei, [Apache 2.0](app/src/main/assets/Apache-2.0.txt).
 - [Caveat](https://github.com/google/fonts/tree/main/ofl/caveat), [SIL Open Font License](app/src/main/assets/Caveat-OFL.txt).
+- [Bricolage Grotesque](https://github.com/ateliertriay/bricolage), [SIL Open Font License](app/src/main/assets/Bricolage-OFL.txt), e [Inter](https://github.com/rsms/inter), [SIL Open Font License](app/src/main/assets/Inter-OFL.txt).
 - [JNA](https://github.com/java-native-access/jna), Apache 2.0.
