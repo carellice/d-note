@@ -4,7 +4,7 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
-    <!-- Aggiornamenti dall'app: legge le release GitHub e installa l'APK scaricato. -->
+    <!-- Rete: aggiornamenti da GitHub (scarica e installa l'APK) e, se collegato, il server di casa. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
@@ -13,6 +13,7 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:label="D Note"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:supportsRtl="true"
         android:theme="@style/Theme.DNote">
         <!-- Rotazione e ridimensionamento gestiti da Compose: niente ricreazione, il testo in scrittura resta. -->

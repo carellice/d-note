@@ -20,7 +20,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.*
 import java.io.File
 import java.util.concurrent.Executors
@@ -34,6 +36,7 @@ private sealed interface Screen {
     data class Legacy(val page:OldPage):Screen
     data object Archive:Screen
     data object Settings:Screen
+    data object Connection:Screen
     data object Loading:Screen
     data object Guide:Screen
     data object Home:Screen
@@ -43,7 +46,7 @@ private sealed interface Screen {
 private fun turn(from:Screen,to:Screen):ContentTransform {
     fun depth(s:Screen)=when(s){
         is Screen.Edit,is Screen.Legacy -> 3
-        Screen.Archive -> 2
+        Screen.Archive,Screen.Connection -> 2
         Screen.Settings -> 1
         else -> 0
     }
@@ -67,12 +70,14 @@ private fun turn(from:Screen,to:Screen):ContentTransform {
 
 class MainActivity:ComponentActivity(){
     private lateinit var db:Notebook
+    private lateinit var server:Server
     private var notes by mutableStateOf(listOf<Note>())
     private var archive by mutableStateOf(listOf<OldPage>())
     private var draft by mutableStateOf<Note?>(null)
     private var previous by mutableStateOf<OldPage?>(null)
     private var showArchive by mutableStateOf(false)
     private var showSettings by mutableStateOf(false)
+    private var showServer by mutableStateOf(false)
     private var message by mutableStateOf<String?>(null)
     private var ready by mutableStateOf(false)
     private var problem by mutableStateOf("")
@@ -80,6 +85,9 @@ class MainActivity:ComponentActivity(){
     private var status by mutableStateOf("")
     private var level by mutableFloatStateOf(0f)
     private var pending:Job?=null
+    private var sending:Job?=null
+    private var touched=false // the draft has changes not saved yet
+    private var saves=0
     private var leaving=false
     private var micDenied=false
     private var returnToEditor:String?=null
@@ -93,6 +101,7 @@ class MainActivity:ComponentActivity(){
         super.onCreate(savedInstanceState)
         SystemBarStyle.dark(android.graphics.Color.TRANSPARENT).let { enableEdgeToEdge(it,it) }
         db=Notebook(applicationContext)
+        server=Server(applicationContext,db,disk.asCoroutineDispatcher())
         returnToEditor=savedInstanceState?.getString("open")
         disk.execute {
             runCatching { db.load() }.onSuccess { saved ->
@@ -106,6 +115,8 @@ class MainActivity:ComponentActivity(){
                 }
             }.onFailure { runOnUiThread { problem="Impossibile aprire il quaderno. Verifica lo spazio libero e riapri D Note." } }
         }
+        // While the app is visible the notes written elsewhere arrive by themselves.
+        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED){ while(true){ refresh(); delay(30_000) } } }
         // Prepare the model without opening the microphone.
         val app=applicationContext
         Italian.worker.execute { runCatching { Italian.model(app) } }
@@ -119,6 +130,7 @@ class MainActivity:ComponentActivity(){
                 note!=null -> Screen.Edit(note)
                 page!=null -> Screen.Legacy(page)
                 showArchive -> Screen.Archive
+                showServer -> Screen.Connection
                 showSettings -> Screen.Settings
                 !ready -> Screen.Loading
                 guide -> Screen.Guide
@@ -129,14 +141,17 @@ class MainActivity:ComponentActivity(){
                     // Durante il disegno il fondo resta fermo: niente fotogrammi in più sotto il dito.
                     if(note?.ink!=true)Aurora()
                     Box(Modifier.safeDrawingPadding().imePadding()){
-                        BackHandler(note!=null || page!=null || showArchive || showSettings){ back() }
+                        BackHandler(note!=null || page!=null || showArchive || showServer || showSettings){ back() }
                         AnimatedContent(screen,transitionSpec={turn(initialState,targetState)},
                             contentKey={it.key},label="Pagina"){ shown ->
                             when(shown){
-                                is Screen.Edit -> Editor(shown.note,session!=null,status,level,::change,::back,::speak,::share,::delete)
+                                is Screen.Edit -> Editor(shown.note,session!=null,status,level,
+                                    if(server.config==null)"dal dispositivo" else "dal dispositivo e dal tuo server",::change,::back,::speak,::share,::delete)
                                 is Screen.Legacy -> LegacyPage(shown.page,::back,::openFile)
                                 Screen.Archive -> Archive(archive,::back){ previous=it }
-                                Screen.Settings -> Preferences(archive.size,{showArchive=true},{showSettings=false;guide=true},::back)
+                                Screen.Settings -> Preferences(archive.size,{showArchive=true},server,{showServer=true},
+                                    {showSettings=false;guide=true},::back)
+                                Screen.Connection -> ServerScreen(server,lifecycleScope,::refresh,::back)
                                 Screen.Loading -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){
                                     if(problem.isBlank()) CircularProgressIndicator()
                                     else Text(problem,Modifier.padding(24.dp),color=DF.Text,style=MaterialTheme.typography.bodyLarge)
@@ -145,7 +160,7 @@ class MainActivity:ComponentActivity(){
                                     prefs.edit().putBoolean("seen",true).apply()
                                     guide=false
                                 }
-                                Screen.Home -> Home(notes,archive.size,problem,open={edit(it)},
+                                Screen.Home -> Home(notes,archive.size,problem.ifBlank { if(server.expired)"Il tuo server chiede di nuovo la password: Impostazioni → Il tuo server." else "" },open={edit(it)},
                                     dictate={edit(Note());speak()}, draw={edit(Note(sheets=listOf(emptyList())))},
                                     old={showArchive=true},settings={showSettings=true})
                             }
@@ -158,7 +173,7 @@ class MainActivity:ComponentActivity(){
     }
 
     private fun edit(note:Note){
-        leaving=false; status=""; level=0f
+        leaving=false; touched=false; status=""; level=0f
         draft=note
         if(note.ink) requestedOrientation=ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
     }
@@ -167,36 +182,57 @@ class MainActivity:ComponentActivity(){
         // La pagina che sta uscendo riceve ancora tocchi: non deve riaprire la nota appena chiusa.
         if(draft?.id!=note.id)return
         draft=note.copy(modified=System.currentTimeMillis())
+        touched=true
         pending?.cancel()
         if(note.ink)flush() else pending=lifecycleScope.launch { delay(300); flush() }
     }
 
     private fun flush(){
-        val item=draft ?: return
+        val item=draft?.takeIf { touched } ?: return
+        touched=false
+        saves++
+        notes=(notes.filterNot { it.id==item.id }+listOfNotNull(item.takeUnless { it.blank })).sortedByDescending { it.modified }
+        val track=server.config!=null
         disk.execute {
-            try { db.save(item) }
+            try { db.save(item,track) }
             catch(_:Exception){runOnUiThread {
+                if(draft?.id==item.id)touched=true
                 problem="Salvataggio non riuscito. Controlla lo spazio libero."
                 toast(problem)
             }}
+        }
+        if(track){
+            sending?.cancel()
+            sending=lifecycleScope.launch { delay(1000); lifecycleScope.launch { refresh() } }
+        }
+    }
+
+    private suspend fun refresh(){ if(server.sync())reload() }
+
+    private fun reload(){
+        val at=saves
+        disk.execute {
+            val saved=runCatching { db.load() }.getOrNull() ?: return@execute
+            // Saved again meanwhile: this list is already old.
+            runOnUiThread { if(at==saves)notes=saved else reload() }
         }
     }
 
     private fun back(){
         if(previous!=null){previous=null;return}
         if(showArchive){showArchive=false;return}
+        if(showServer){showServer=false;return}
         if(showSettings){showSettings=false;return}
         if(session!=null){ leaving=true; finishSpeech(); return }
         val item=draft ?: return
         pending?.cancel()
         flush()
-        notes=(notes.filterNot { it.id==item.id }+listOfNotNull(item.takeUnless { it.blank })).sortedByDescending { it.modified }
         draft=null
         if(item.ink)requestedOrientation=ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     }
 
     private fun delete(){
-        draft=draft?.copy(text="",sheets=if(draft?.ink==true)listOf(emptyList()) else emptyList())
+        draft?.let { change(it.copy(text="",sheets=if(it.ink)listOf(emptyList()) else emptyList())) }
         back()
     }
 

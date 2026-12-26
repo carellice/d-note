@@ -40,6 +40,8 @@ fun date(ms:Long)=Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).format
     var arriving by remember { mutableStateOf(true) }
     LaunchedEffect(Unit){delay(700);arriving=false}
     val grid=rememberLazyGridState()
+    // The grid stays on the card it was showing: a warning that arrives later would remain hidden above it.
+    LaunchedEffect(warning){if(warning.isNotBlank())grid.animateScrollToItem(0)}
     val dock by remember { derivedStateOf {
         grid.layoutInfo.visibleItemsInfo.let { seen -> seen.isNotEmpty() && seen.none { it.key=="capture" } }
     } }

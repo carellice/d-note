@@ -28,9 +28,15 @@ Il foglio si apre in orizzontale. Scrivi con un dito, scegli fra tre inchiostri 
 
 ## Ritrova gli appunti
 
-Le note vengono salvate automaticamente sul dispositivo. Filtrale per tipo, cerca nel testo o condividi un appunto. Per controllare gli aggiornamenti su GitHub apri le impostazioni.
+Le note vengono salvate automaticamente sul dispositivo e, se lo colleghi, sul tuo server. Filtrale per tipo, cerca nel testo o condividi un appunto. Per controllare gli aggiornamenti su GitHub apri le impostazioni.
 
 **Arrivi da D Note 1.x?** Installa l’APK sopra la versione precedente senza disinstallarla. In **Impostazioni → Pagine precedenti** trovi un archivio in sola lettura con testi e allegati locali. L’editor a blocchi non è più disponibile. Prima di disinstallare l’app conserva una copia degli appunti importanti.
+
+## Sul tuo server di casa
+
+D Note esiste anche per il browser, da installare sul tuo server CasaOS: stessa grafica, stessi appunti, dettatura sul dispositivo. Istruzioni in [PWA/README.md](PWA/README.md).
+
+L’app Android può usare lo stesso account: apri **Impostazioni → Il tuo server** e scrivi indirizzo, nome utente e password. È spento finché non lo colleghi. Il telefono tiene sempre la copia completa: senza rete continui a scrivere e le modifiche partono quando riapri l’app con il server raggiungibile. Se lo stesso appunto cambia su due dispositivi vale l’ultima modifica che arriva al server.
 
 ## Compilazione e test
 

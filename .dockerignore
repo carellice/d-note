@@ -1,0 +1,8 @@
+# Per PWA/Dockerfile, che si costruisce da qui per prendere il modello vocale dell'app Android.
+*
+!PWA
+!app/src/main/assets/vosk-model-small-it-0.22.zip
+**/node_modules
+PWA/server/public
+PWA/server/data
+PWA/web/public/model

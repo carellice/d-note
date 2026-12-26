@@ -27,10 +27,10 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.*
 import java.io.File
 
-@Composable fun Editor(note:Note, recording:Boolean,status:String,level:Float,change:(Note)->Unit,
+@Composable fun Editor(note:Note, recording:Boolean,status:String,level:Float,place:String,change:(Note)->Unit,
                        back:()->Unit,speak:()->Unit,share:()->Unit,delete:()->Unit){
     var confirm by remember { mutableStateOf(false) }
-    if(confirm)Confirm("Eliminare la nota?","L’appunto verrà eliminato dal dispositivo.","Elimina",delete){confirm=false}
+    if(confirm)Confirm("Eliminare la nota?","L’appunto verrà eliminato $place.","Elimina",delete){confirm=false}
     Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally){
         if(note.ink)Sketch(note,change,back,share){confirm=true}
         else Column(Modifier.widthIn(max=760.dp).fillMaxSize()){

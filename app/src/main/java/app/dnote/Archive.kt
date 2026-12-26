@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 /** Pagina con intestazione e colonna centrata sugli schermi larghi. */
-@Composable private fun Page(name:String,back:()->Unit,content:@Composable ColumnScope.()->Unit){
+@Composable fun Page(name:String,back:()->Unit,content:@Composable ColumnScope.()->Unit){
     Box(Modifier.fillMaxSize(),contentAlignment=Alignment.TopCenter){
         Column(Modifier.widthIn(max=680.dp).fillMaxSize()){
             PageHeader(name,back)
@@ -75,7 +75,7 @@ import java.io.File
     }
 }
 
-@Composable fun Preferences(oldCount:Int,old:()->Unit,guide:()->Unit,back:()->Unit)=Page("Impostazioni",back){
+@Composable fun Preferences(oldCount:Int,old:()->Unit,server:Server,connect:()->Unit,guide:()->Unit,back:()->Unit)=Page("Impostazioni",back){
     val context=LocalContext.current
     Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
         Updates(Modifier.reveal(0))
@@ -85,10 +85,18 @@ import java.io.File
         }
         Box(Modifier.reveal(3)){Option(Icons.Rounded.MicNone,"Dettatura senza rete",
             "L’audio resta in memoria durante l’ascolto e non viene salvato.")}
+        val account=server.config
         Box(Modifier.reveal(4)){Option(Icons.Rounded.PhoneAndroid,"Appunti sul dispositivo",
-            "Si salvano automaticamente. Condividili prima di disinstallare l’app.")}
+            if(account==null)"Si salvano automaticamente. Condividili prima di disinstallare l’app."
+            else "Si salvano automaticamente, qui e sul tuo server.")}
+        Box(Modifier.reveal(5)){Option(if(account==null||server.error.isNotBlank())Icons.Rounded.CloudOff else Icons.Rounded.CloudDone,
+            "Il tuo server",when{
+                account==null -> "Spento: gli appunti stanno solo sul telefono"
+                server.error.isNotBlank() -> server.error
+                else -> "${account.username} su ${account.url.substringAfter("://")}"
+            },connect)}
         Text("D Note ${Updater.currentVersion(context)}\nModello italiano Vosk · Alpha Cephei\nCaratteri Bricolage Grotesque, Inter e Caveat · SIL Open Font License",
-            Modifier.reveal(5).padding(top=6.dp),style=MaterialTheme.typography.bodySmall,color=DF.Muted)
+            Modifier.reveal(6).padding(top=6.dp),style=MaterialTheme.typography.bodySmall,color=DF.Muted)
     }
 }
 

@@ -1,0 +1,145 @@
+/* Dueffe design system (Theme.kt): variable fonts, tokens, type scale. */
+@font-face { font-family: 'Bricolage Grotesque'; src: url('/bricolage.woff2') format('woff2'); font-weight: 200 800; font-display: block; }
+@font-face { font-family: 'Inter'; src: url('/inter.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
+@font-face { font-family: 'Caveat'; src: url('/caveat.woff2') format('woff2'); font-weight: 400 700; font-display: block; }
+
+:root {
+  color-scheme: dark;
+  --bg: #050505;
+  --bg-elevated: #0b0a08;
+  --surface: #11100d;
+  --surface-high: #1a1711;
+  --surface-higher: #242016;
+  --text: #fffaf0;
+  --muted: #b8aa8d;
+  --line: #ffdc8029;
+  --line-strong: #ffd84d57;
+  --primary: #ffd84d;
+  --primary-strong: #ffb800;
+  --secondary: #fff0ad;
+  --on-primary: #161006;
+  --error: #ff9b85;
+  --gold: linear-gradient(135deg, #ffd84d, #ffcd32);
+  --ruled: #ffd84d1f;
+  --ease-letter: cubic-bezier(.16, .86, .24, 1);
+  --display: 'Bricolage Grotesque', Inter, system-ui, sans-serif;
+  --body: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --hand: Caveat, cursive; /* the handwriting of the notes: only for their content, never for the interface */
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+html, body, #root { height: 100%; background: var(--bg); overflow: hidden; overscroll-behavior: none; }
+
+body {
+  font-family: var(--body);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  line-height: normal;
+}
+
+button { font: inherit; color: inherit; background: none; border: none; text-align: inherit; cursor: pointer; }
+button:disabled { cursor: default; }
+input, textarea { font: inherit; color: inherit; background: none; border: none; outline: none; caret-color: var(--primary); user-select: text; -webkit-user-select: text; }
+
+/* Safe areas on every side, like safeDrawingPadding: the ink sheet is used in landscape. --app-height follows the keyboard of the iPhone (App.tsx). */
+.app { position: relative; height: var(--app-height, 100%); overflow: clip; }
+.safe { position: absolute; inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+
+.fill { position: absolute; inset: 0; }
+.center { display: flex; align-items: center; justify-content: center; }
+.column { display: flex; flex-direction: column; }
+.row { display: flex; flex-direction: row; align-items: center; }
+.grow { flex: 1; min-width: 0; }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pre { white-space: pre; }
+
+.scroll { overflow-y: auto; overflow-x: clip; overscroll-behavior: contain; scrollbar-width: none; }
+.scroll::-webkit-scrollbar { display: none; }
+.hscroll { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
+.hscroll::-webkit-scrollbar { display: none; }
+
+/* Type scale. */
+.t-display-m { font: 800 38px/40px var(--display); letter-spacing: -.03em; }
+.t-display-s { font: 700 30px/34px var(--display); letter-spacing: -.02em; }
+.t-headline-m { font: 700 26px/30px var(--display); letter-spacing: -.02em; }
+.t-headline-s { font: 700 22px/26px var(--display); letter-spacing: -.01em; }
+.t-title-l { font: 600 20px/24px var(--display); }
+.t-title-m { font: 600 16px/20px var(--display); }
+.t-title-s { font: 600 14px/18px var(--body); }
+.t-body-l { font: 400 16px/24px var(--body); }
+.t-body-m { font: 400 14px/20px var(--body); }
+.t-body-s { font: 400 12px/16px var(--body); }
+.t-label-l { font: 600 14px/18px var(--body); }
+.t-label-s { font: 500 11px/14px var(--body); letter-spacing: .04em; }
+.muted { color: var(--muted); }
+
+.card { background: linear-gradient(180deg, var(--surface-high), var(--surface)); border: 1px solid var(--line); border-radius: 26px; }
+.card.small { border-radius: 20px; }
+.dock { background: linear-gradient(180deg, var(--surface-high), var(--bg-elevated)); border: 1px solid var(--line); border-radius: 28px; }
+
+.btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 18px; border-radius: 18px; border: 1px solid transparent; font: 600 15px/18px var(--body); white-space: nowrap; color: var(--on-primary); background: var(--gold) border-box; }
+.btn.ghost { background: var(--surface); border-color: var(--line-strong); color: var(--text); }
+.btn.dense { min-height: 44px; padding: 0 14px; border-radius: 14px; font-size: 14px; }
+.btn.danger { background: var(--error); }
+.btn:disabled { opacity: .5; }
+
+.chip { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; gap: 6px; min-height: 42px; padding: 0 16px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); white-space: nowrap; transition: background-color 260ms, border-color 260ms, color 260ms; }
+.chip.on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+
+.pill { display: inline-block; padding: 3px 9px; border-radius: 999px; white-space: pre; color: var(--primary); background: color-mix(in srgb, var(--primary) 14%, transparent); border: 1px solid color-mix(in srgb, var(--primary) 32%, transparent); }
+
+/* Round tool: 48px to touch, 42 to see. */
+.tool { width: 48px; height: 48px; flex-shrink: 0; }
+.tool > div { width: 42px; height: 42px; margin: auto; border-radius: 50%; background: var(--surface); border: 1px solid var(--line); }
+.tool:disabled { color: color-mix(in srgb, var(--muted) 35%, transparent); }
+
+.field { display: flex; align-items: center; width: 100%; min-height: 54px; padding: 0 4px 0 16px; border-radius: 16px; background: var(--bg); border: 1px solid var(--line-strong); transition: border-color 260ms; }
+.field:focus-within { border-color: var(--primary); }
+.field input { flex: 1; min-width: 0; height: 52px; }
+.field input::placeholder { color: var(--muted); opacity: 1; }
+
+/* Modifier.ruled: a line at the end of every row of --step. */
+.ruled { background: linear-gradient(180deg, transparent calc(100% - 1px), var(--ruled) calc(100% - 1px)) 0 0 / 100% var(--step); }
+
+/* Modifier.reveal: one after the other from below. */
+.appear { animation: appear 620ms var(--ease-letter) both; }
+@keyframes appear { from { opacity: 0; transform: translateY(42px) scale(.94); } }
+
+/* A line drawn from its beginning, with pathLength=1. */
+.drawn { stroke-dasharray: 1 2; animation: drawn 1s cubic-bezier(.22, .78, .16, 1) both; }
+@keyframes drawn { from { stroke-dashoffset: 1.1; } to { stroke-dashoffset: 0; } }
+
+/* --- home --- */
+/* The cards fade under the header: the background is alive and a sharp cut would show. */
+.notes { padding: 8px 20px 104px; -webkit-mask-image: linear-gradient(180deg, transparent, #000 8px); mask-image: linear-gradient(180deg, transparent, #000 8px); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(154px, 100%), 1fr)); gap: 12px; }
+.note { display: block; width: 100%; padding: 14px; }
+.note .text { height: 132px; font: 400 25px/31px var(--hand); white-space: pre-wrap; overflow-wrap: anywhere; }
+.note .text > div { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.capture { position: relative; flex: 1; min-width: 0; height: 164px; padding: 18px; }
+.capture.voice { border-radius: 26px; background: var(--gold); color: var(--on-primary); }
+.capture .badge { width: 46px; height: 46px; border-radius: 50%; color: var(--primary); background: color-mix(in srgb, var(--primary) 14%, transparent); }
+.capture.voice .badge { background: var(--on-primary); }
+.compact .capture { height: 92px; padding: 14px; }
+.compact .capture .badge { width: 32px; height: 32px; }
+
+/* --- voice note --- */
+.paper { width: 100%; min-height: 180px; display: block; resize: none; overflow: hidden; font: 400 34px/42px var(--hand); overflow-wrap: anywhere; }
+.paper::placeholder { color: var(--muted); font-size: 30px; opacity: 1; }
+
+/* --- ink --- */
+.sheet { position: relative; overflow: hidden; width: 100%; height: 100%; }
+.sheet canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+
+.scrim { position: absolute; inset: 0; background: #00000099; }
+
+[role='button']:focus-visible, button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+}

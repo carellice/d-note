@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.delay
@@ -131,11 +132,12 @@ fun Modifier.card(radius:Dp=26.dp)=RoundedCornerShape(radius).let {
 }
 
 @Composable fun DfField(value:String,change:(String)->Unit,hint:String,modifier:Modifier=Modifier,
-                        end:@Composable ()->Unit={}){
+                        keys:KeyboardOptions=KeyboardOptions.Default,hidden:Boolean=false,end:@Composable ()->Unit={}){
     val source=remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val edge by animateColorAsState(if(focused)DF.Primary else DF.LineStrong,tween(260),label="Bordo")
     BasicTextField(value,change,modifier,singleLine=true,interactionSource=source,cursorBrush=SolidColor(DF.Primary),
+        keyboardOptions=keys,visualTransformation=if(hidden)PasswordVisualTransformation() else VisualTransformation.None,
         textStyle=MaterialTheme.typography.bodyLarge.copy(color=DF.Text),decorationBox={ field ->
             Row(Modifier.fillMaxWidth().heightIn(min=54.dp).clip(RoundedCornerShape(16.dp)).background(DF.Bg)
                 .border(1.dp,edge,RoundedCornerShape(16.dp)).padding(start=16.dp,end=4.dp),
